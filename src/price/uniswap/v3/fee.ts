@@ -1,4 +1,5 @@
 import { findToken } from "../../../utils";
+import { feeCache } from "../../../utils/cache";
 
 type FeeMap = {
   [pair: string]: {
@@ -52,16 +53,25 @@ export const uniswapV3Fee: FeeMap = {
 };
 
 export const getUniswapV3PoolFee = (tokenAddresses: string[]): number => {
+  const cacheKey = `fee_${tokenAddresses.join("_")}`;
+  const cached = feeCache.get(cacheKey);
+  if (cached !== null) {
+    return cached;
+  }
+
   const tokens = tokenAddresses.map(findToken).sort();
   try {
     const fee = uniswapV3Fee[tokens[0]][tokens[1]];
     if (!fee) {
       throw new Error("No fee found");
     }
+    feeCache.set(cacheKey, fee);
     return fee;
   } catch (error) {
     // set default as 0.3%
-    return 3000;
+    const defaultFee = 3000;
+    feeCache.set(cacheKey, defaultFee);
+    return defaultFee;
   }
 };
 

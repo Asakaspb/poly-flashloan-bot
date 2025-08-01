@@ -10,9 +10,13 @@
     "start": "node dist/index.js",
     "test": "jest",
     "build": "tsc",
+    "build:prod": "NODE_ENV=production tsc --sourceMap false --removeComments true",
+    "build:webpack": "webpack --mode development",
+    "build:webpack:prod": "NODE_ENV=production webpack --mode production",
     "postinstall": "husky install",
     "prepublishOnly": "pinst --disable",
-    "postpublish": "pinst --enable"
+    "postpublish": "pinst --enable",
+    "analyze": "yarn build && node -e \"console.log('Bundle analysis:'); const fs = require('fs'); const path = require('path'); const getSize = (dir) => { let size = 0; const list = fs.readdirSync(dir); list.forEach(file => { const stats = fs.statSync(path.join(dir, file)); size += stats.isFile() ? stats.size : getSize(path.join(dir, file)); }); return size; }; console.log('Total size:', (getSize('./dist') / 1024).toFixed(2), 'KB');\""
   },
   "devDependencies": {
     "@types/jest": "latest",
@@ -24,7 +28,12 @@
     "nodemon": "latest",
     "pinst": "latest",
     "prettier": "latest",
-    "ts-jest": "latest"
+    "terser-webpack-plugin": "^5.3.14",
+    "ts-jest": "latest",
+    "ts-loader": "^9.5.2",
+    "webpack": "^5.101.0",
+    "webpack-cli": "^6.0.1",
+    "webpack-node-externals": "^3.0.0"
   },
   "dependencies": {
     "@openzeppelin/contracts": "latest",

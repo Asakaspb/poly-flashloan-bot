@@ -1,5 +1,6 @@
 import { BigNumber, ethers } from "ethers";
 import { dodoV2Pool, ERC20Token, uniswapRouter } from "../constants/addresses";
+import { tokenCache, routerCache } from "./cache";
 
 export const getBigNumber = (amount: number, decimals = 18) => {
   return ethers.utils.parseUnits(amount.toString(), decimals);
@@ -23,11 +24,20 @@ export const replaceTokenAddress = (
 };
 
 export const findRouter = (router: string) => {
+  const cacheKey = `router_${router.toLowerCase()}`;
+  const cached = routerCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   for (let k of Object.keys(uniswapRouter)) {
     if (router.toLowerCase() === uniswapRouter[k].toLowerCase()) {
+      routerCache.set(cacheKey, k);
       return k;
     }
   }
+
+  routerCache.set(cacheKey, "UNKNOWN");
   return "UNKNOWN";
 };
 
@@ -37,11 +47,20 @@ export const findRouter = (router: string) => {
  * @returns token symbol
  */
 export const findToken = (token: string): string => {
+  const cacheKey = `token_${token.toLowerCase()}`;
+  const cached = tokenCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   for (let k of Object.keys(ERC20Token)) {
     if (token.toLowerCase() === ERC20Token[k].address.toLowerCase()) {
+      tokenCache.set(cacheKey, k);
       return k;
     }
   }
+
+  tokenCache.set(cacheKey, "UNKNOWN");
   return "UNKNOWN";
 };
 
