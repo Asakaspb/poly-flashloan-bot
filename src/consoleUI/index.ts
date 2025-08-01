@@ -1,5 +1,5 @@
-import { Table } from "console-table-printer";
-const readline = require("readline");
+// import { Table } from "console-table-printer";
+// const readline = require("readline");
 
 // export const initPriceTable = (p: Table, idx: number) => {
 //   baseTokens.forEach(async (baseToken) => {

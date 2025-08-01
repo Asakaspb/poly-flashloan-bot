@@ -1,18 +1,11 @@
 import { config as dotEnvConfig } from "dotenv";
 dotEnvConfig();
-import {
-  interval,
-  renderInterval,
-  explorerURL,
-  gasLimit,
-  tradingRoutes,
-  diffPercentage,
-} from "./config";
+import { interval, explorerURL, tradingRoutes, diffPercentage } from "./config";
 import { flashloan } from "./flashloan";
-import { checkIfProfitable, getBigNumber } from "./utils";
+import { checkIfProfitable } from "./utils";
 import { ethers } from "ethers";
 // import { chalkDifference, chalkPercentage, chalkTime } from "./utils/chalk";
-import { flashloanTable, priceTable } from "./consoleUI/table";
+// import { flashloanTable, priceTable } from "./consoleUI/table";
 // import { initPriceTable, renderTables } from "./consoleUI";
 import * as log4js from "log4js";
 import { findOpp } from "./findOpp";
@@ -33,56 +26,71 @@ const errReport = log4js.getLogger("error");
 
 export const main = async () => {
   let isFlashLoaning = false;
-  tradingRoutes.forEach(async (trade) => {
+
+  // Convert forEach to Promise.all for better error handling and parallel processing
+  const tradePromises = tradingRoutes.map((trade) => {
     const baseToken = trade.path[0];
 
     const func = async () => {
-      const bnLoanAmount = trade.amountIn;
-      // estimate the token amount you get atfer swaps
-      let bnExpectedAmountOut = await findOpp(trade);
-      const isProfitable = checkIfProfitable(
-        bnLoanAmount,
-        diffPercentage,
-        bnExpectedAmountOut
-      );
+      try {
+        const bnLoanAmount = trade.amountIn;
+        // estimate the token amount you get after swaps
+        const bnExpectedAmountOut = await findOpp(trade);
+        const isProfitable = checkIfProfitable(
+          bnLoanAmount,
+          diffPercentage,
+          bnExpectedAmountOut
+        );
 
-      if (isProfitable && !isFlashLoaning) {
-        isFlashLoaning = true;
-        try {
-          const tx = await flashloan(trade);
-          const stDifference = Number(
-            ethers.utils.formatUnits(
-              bnExpectedAmountOut.sub(bnLoanAmount),
-              baseToken.decimals
-            )
-          ).toFixed(4);
-          const amount = Number(
-            ethers.utils.formatUnits(bnExpectedAmountOut, baseToken.decimals)
-          ).toFixed(4);
-          const loanAmount = Number(
-            ethers.utils.formatUnits(bnLoanAmount, baseToken.decimals)
-          );
-          const difference = Number(stDifference);
-          const percentage = Number(
-            ((difference / loanAmount) * 100).toFixed(2)
-          );
-          const path = trade.path.map((token) => {
-            return token.symbol;
-          });
-          logger.info("path", path, "protocols", trade.protocols);
-          logger.info({ amount, difference, percentage });
-          logger.info(`Explorer URL: ${explorerURL}/tx/${tx.hash}`);
-        } catch (e) {
-          errReport.error(e);
-        } finally {
-          isFlashLoaning = false;
+        if (isProfitable && !isFlashLoaning) {
+          isFlashLoaning = true;
+          try {
+            const tx = await flashloan(trade);
+
+            // Pre-calculate common values to avoid repeated calculations
+            const baseTokenDecimals = baseToken.decimals;
+            const loanAmountFormatted = Number(
+              ethers.utils.formatUnits(bnLoanAmount, baseTokenDecimals)
+            );
+            const expectedAmountFormatted = Number(
+              ethers.utils.formatUnits(bnExpectedAmountOut, baseTokenDecimals)
+            );
+            const difference = expectedAmountFormatted - loanAmountFormatted;
+            const percentage = Number(
+              ((difference / loanAmountFormatted) * 100).toFixed(2)
+            );
+
+            // Use pre-computed symbol array instead of mapping each time
+            const pathSymbols = trade.path.map((token) => token.symbol);
+
+            logger.info("path", pathSymbols, "protocols", trade.protocols);
+            logger.info({
+              amount: expectedAmountFormatted.toFixed(4),
+              difference: difference.toFixed(4),
+              percentage,
+            });
+            logger.info(`Explorer URL: ${explorerURL}/tx/${tx.hash}`);
+          } catch (e) {
+            errReport.error(e);
+          } finally {
+            isFlashLoaning = false;
+          }
         }
+      } catch (e) {
+        errReport.error("Error in trading loop:", e);
       }
     };
 
+    // Start immediately and set up interval
     func();
-    setInterval(func, interval);
+    const intervalId = setInterval(func, interval);
+
+    // Return cleanup function for graceful shutdown
+    return () => clearInterval(intervalId);
   });
+
+  // Store cleanup functions for potential future use
+  return tradePromises;
 };
 
 main().catch((error) => {

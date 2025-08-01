@@ -5,22 +5,24 @@ import { IToken, dodoV2Pool } from "./constants/addresses";
 import { IParams } from "./interfaces/main";
 import { ITrade } from "./interfaces/trade";
 import { passRoutes } from "./routes";
+import {
+  getProvider,
+  getSigner,
+  getCachedGasPrice,
+} from "./providers/ProviderManager";
 
-const maticProvider = new ethers.providers.JsonRpcProvider(
-  process.env.ALCHEMY_POLYGON_RPC_URL
-);
-
-if (process.env.PRIVATE_KEY === undefined) {
-  throw new Error("Private key is not defined");
+// Lazy initialization of flashloan contract
+let flashloanContract: ethers.Contract | null = null;
+function getFlashloanContract(): ethers.Contract {
+  if (!flashloanContract) {
+    flashloanContract = new ethers.Contract(
+      flashloanAddress,
+      FlashloanJson.abi,
+      getProvider()
+    );
+  }
+  return flashloanContract;
 }
-
-const private_key = process.env.PRIVATE_KEY;
-const signer = new ethers.Wallet(private_key, maticProvider);
-const Flashloan = new ethers.Contract(
-  flashloanAddress,
-  FlashloanJson.abi,
-  maticProvider
-);
 
 type testedPoolMap = { [erc20Address: string]: string[] };
 
@@ -42,15 +44,19 @@ const getLendingPool = (borrowingToken: IToken) => {
 export const flashloan = async (trade: ITrade) => {
   let params: IParams;
   const tokenIn = trade.path[0];
-  const gasPrice = await maticProvider.getGasPrice();
+  const gasPrice = await getCachedGasPrice();
   const extraGas = ethers.utils.parseUnits("100", "gwei");
+
   params = {
     flashLoanPool: getLendingPool(tokenIn),
     loanAmount: trade.amountIn,
     routes: passRoutes(trade),
   };
 
-  return Flashloan.connect(signer).dodoFlashLoan(params, {
+  const flashloan = getFlashloanContract();
+  const signer = getSigner();
+
+  return flashloan.connect(signer).dodoFlashLoan(params, {
     gasLimit: gasLimit,
     gasPrice: gasPrice.add(extraGas),
   });

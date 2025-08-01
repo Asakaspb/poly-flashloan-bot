@@ -8,37 +8,36 @@ const errReport = log4js.getLogger("error");
 
 export const findOpp = async (trade: ITrade) => {
   let amountOut = trade.amountIn;
+
+  // Process each protocol step sequentially (since output of one is input to next)
   for (const [i, protocol] of trade.protocols.entries()) {
-    switch (protocol) {
-      // uniswap v3
-      case 0:
-        try {
+    try {
+      const tokenInAddress = trade.path[i].address;
+      const tokenOutAddress = trade.path[i + 1].address;
+
+      switch (protocol) {
+        // uniswap v3
+        case 0:
           amountOut = await getPriceOnUniV3(
-            trade.path[i].address,
-            trade.path[i + 1].address,
+            tokenInAddress,
+            tokenOutAddress,
             amountOut
           );
           break;
-        } catch (e) {
-          logError(e);
-          amountOut = getBigNumber(0);
-          break;
-        }
-      // uniswap v2
-      default:
-        try {
+        // uniswap v2
+        default:
           amountOut = await getPriceOnUniV2(
-            trade.path[i].address,
-            trade.path[i + 1].address,
+            tokenInAddress,
+            tokenOutAddress,
             amountOut,
             findRouterFromProtocol(protocol)
           );
           break;
-        } catch (e) {
-          logError(e);
-          amountOut = getBigNumber(0);
-          break;
-        }
+      }
+    } catch (e) {
+      logError(e);
+      amountOut = getBigNumber(0);
+      break; // Exit early on error instead of continuing
     }
   }
 

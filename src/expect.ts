@@ -1,4 +1,4 @@
-import { BigNumber, ethers } from "ethers";
+import { BigNumber } from "ethers";
 import { getPriceOnUniV2 } from "./price/uniswap/v2/getPrice";
 import { getPriceOnUniV3 } from "./price/uniswap/v3/getPrice";
 import { findRouterFromProtocol, getBigNumber } from "./utils";
